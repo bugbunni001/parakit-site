@@ -344,7 +344,6 @@
         }
         .btn-refresh-inline:hover { background: white; transform: scale(1.05); color: var(--ios-green); border-color: var(--ios-green); }
 
-        /* ขยายพื้นที่ตารางให้กว้างสมดุลและจัดสัดส่วนคอลัมน์ไม่ให้เบียดกัน */
         .table-wrapper { 
             width: 100%; max-width: 1720px; overflow-x: auto; border-radius: 28px; 
             background: rgba(255, 255, 255, 0.5); backdrop-filter: blur(20px);
@@ -360,7 +359,6 @@
         td { padding: 16px 18px; border-bottom: 1px solid rgba(255,255,255,0.4); font-size: 14px; vertical-align: middle; transition: 0.2s; }
         tbody tr:hover td { background: rgba(255, 255, 255, 0.4); }
 
-        /* จัดการคอลัมน์ชื่อลูกค้า / เบอร์ ไม่ให้ตัดบรรทัดเบียดกัน */
         .customer-cell-box {
             min-width: 185px;
             line-height: 1.45;
@@ -379,7 +377,6 @@
             margin-top: 2px;
         }
 
-        /* จัดสัดส่วนคอลัมน์รายละเอียดให้ยืดหยุ่นสมดุลตามความกว้างจอ */
         .detail-cell-preview {
             min-width: 280px;
             max-width: 480px;
@@ -472,7 +469,6 @@
         
         .btn-pin:hover:not(.active) { background: #ffe6c2; transform: translateY(-2px); }
 
-        /* สไตล์ปุ่มเลือกสถานะภายใน Modal เพิ่ม/แก้ไขข้อมูล */
         .modal-status-group {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -638,7 +634,6 @@
         .detail-view-item { background: #f9f9f9; padding: 10px 14px; border-radius: 14px; border: 1.5px solid #f0f0f5; word-break: break-word; }
         .detail-view-item .val { font-size: 14.5px; font-weight: 600; color: var(--text-main); display: block; }
 
-        /* กล่องรายละเอียด: แสดง 9 บรรทัดเริ่มต้น และเลื่อน scroll bar ในช่องเมื่อเกิน 9 บรรทัด */
         .detail-box-scroll { 
             line-height: 1.55;
             height: calc(14.5px * 1.55 * 9 + 22px);
@@ -655,7 +650,6 @@
             display: block;
         }
 
-        /* สำหรับหน้าจอ PC: ปรับป๊อปอัปเป็นทรงสี่เหลี่ยมผืนผ้าแนวนอน เกลี่ยข้อมูล 4 คอลัมน์ให้พอดีหน้าจอ */
         @media (min-width: 900px) {
             .swal-modal-custom.swal-rect-desktop {
                 width: min(1140px, 94vw) !important;
@@ -682,7 +676,6 @@
             }
         }
 
-        /* สำหรับหน้าจอมือถือ: ปรับขนาดให้พอดีกับหน้าจอ ไม่ล้น */
         @media (max-width: 640px) {
             .swal2-container {
                 padding: 8px !important;
@@ -863,7 +856,7 @@
 </div>
 
 <script>
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw-S-1aJIpirALURUNjaXHldEB7ocdeQqcsdSzt-tyNqFW6Rcd6w0eTQOBfntYJnCu_/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwgtRIsbNy2idbe6AEPrgaQ614E_7eqgocsILiOrWrN8EGa4Dm8FU2HxJF6WerbDp45/exec';
 
     const jobTypes = [
         "Complaint", "MGM ปรับลด", "ยกเลิกบริการ (ปกติ)", "ยกเลิกบริการ (5P)", "MNP",
@@ -1007,14 +1000,12 @@
 
     function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
-    /* สลับสถานะปุ่มภายในหน้าต่าง Modal เพิ่ม/แก้ไขรายการ */
     window.toggleModalStatusBtn = function(btn, hiddenInputId) {
         const isActive = btn.classList.toggle('active');
         const inputEl = document.getElementById(hiddenInputId);
         if (inputEl) inputEl.value = isActive ? "true" : "false";
     };
 
-    /* ฟังก์ชันแจ้งเตือนงานที่เกินกำหนดทุก 15 นาที */
     function checkAndAlertOverdueJobs(isIntervalTrigger = false) {
         const overdueJobs = fullData.filter(row => row._isOverdue);
         if (overdueJobs.length === 0) return;
@@ -1234,7 +1225,6 @@
         return data;
     }
 
-    /* ฟังก์ชันตรวจสอบและซิงค์สถานะที่ถูกต้อง 100% ป้องกันหลังบ้านสลับคอลัมน์หรือไม่ได้บันทึก */
     async function verifyAndSyncRowStates(reportId, targetStates) {
         try {
             const rows = await fetchSheetRows();
@@ -1245,7 +1235,6 @@
             const currentProcessing = (row[9] === "true" || row[9] === true);
             const currentDaily = (row[12] === "true" || row[12] === true);
 
-            // สั่ง toggle ทีละรายการ (Sequential) เฉพาะรายการที่ค่าในชีตยังไม่ตรงกับที่ผู้ใช้เลือก
             if (typeof targetStates.isPinned === "boolean" && currentPinned !== targetStates.isPinned) {
                 await fetch(SCRIPT_URL, {
                     method: 'POST',
@@ -1644,6 +1633,7 @@
                     let actionBadgeColor = 'background:#eef7ff; color:var(--ios-blue);';
                     if(row.actionType.includes("ลบ")) actionBadgeColor = 'background:#fff0f0; color:var(--ios-red);';
                     if(row.actionType.includes("แก้ไข")) actionBadgeColor = 'background:#eef7ed; color:var(--ios-green);';
+                    if(row.actionType.includes("หักเงิน")) actionBadgeColor = 'background:#fff8ed; color:var(--ios-orange);';
                     
                     tableRowsHtml += `
                         <tr>
@@ -1870,7 +1860,6 @@
                     });
                     const serverResponse = await res.json();
                     if(serverResponse.status === "success") {
-                        // ตรวจสอบค่าจริงใน Google Sheet หลังบันทึก หากช่องใดยังไม่ตรงตามที่เลือกจะซิงค์ให้อัตโนมัติทีละรายการ
                         await verifyAndSyncRowStates(newId, {
                             isPinned: result.value.isPinned === "true",
                             isProcessing: result.value.isProcessing === "true",
@@ -1927,7 +1916,7 @@
         let typeOptions = `<option value="">-- เลือกประเภทงาน --</option>`;
         jobTypes.forEach(t => { typeOptions += `<option value="${t}" ${item[8] === t ? 'selected' : ''}>${t}</option>`; });
         let staffOptions = `<option value="">-- เลือกพนักงาน --</option>`;
-        ['ศุภกฤต', 'นวพล', 'ปิยะพร', 'กรทักษ์', 'พจมาลย์'].forEach(s => {
+        ['ศุภกฤต', 'นวพล', 'ปิยะพร', 'กรทักษ์', 'พจมาลย์', 'สริตา', 'ธนภัทร', 'จิดาภา'].forEach(s => {
             staffOptions += `<option value="${s}" ${item[4] === s ? 'selected' : ''}>${s}</option>`;
         });
         
@@ -2021,7 +2010,6 @@
                     });
                     const serverResponse = await res.json();
                     if(serverResponse.status === "success") {
-                        // ตรวจสอบค่าจริงใน Google Sheet หลังอัพเดท หากช่องใดยังไม่ตรงตามที่เลือกจะซิงค์ให้อัตโนมัติทีละรายการ
                         await verifyAndSyncRowStates(item[11], {
                             isPinned: result.value.isPinned === "true",
                             isProcessing: result.value.isProcessing === "true",
@@ -2047,7 +2035,6 @@
         loadButtonPosition(); 
         loadData(); 
         
-        // ตั้งเวลาตรวจสอบและแจ้งเตือนงานที่เกินกำหนดทุก 15 นาที (900,000 มิลลิวินาที)
         setInterval(() => {
             checkAndAlertOverdueJobs(true);
         }, 15 * 60 * 1000);
