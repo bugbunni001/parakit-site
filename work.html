@@ -253,6 +253,27 @@
         }
         .btn-log-view:hover { background: var(--text-main); color: white; transform: translateY(-2px); }
 
+        .btn-deduct-overdue {
+            background: linear-gradient(135deg, #FF9500, #FF3B30);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 16px;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(255, 59, 48, 0.28);
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-deduct-overdue:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+            box-shadow: 0 10px 22px rgba(255, 59, 48, 0.38);
+        }
+
         .search-area-wrapper {
             display: flex;
             align-items: center;
@@ -650,6 +671,26 @@
             display: block;
         }
 
+        .otp-input-box {
+            width: 100%;
+            max-width: 260px;
+            margin: 12px auto 4px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 2px solid var(--ios-blue);
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 8px;
+            text-align: center;
+            outline: none;
+            background: #f5f9ff;
+            color: var(--text-main);
+        }
+        .otp-input-box:focus {
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+        }
+
         @media (min-width: 900px) {
             .swal-modal-custom.swal-rect-desktop {
                 width: min(1140px, 94vw) !important;
@@ -805,6 +846,9 @@
             <button class="btn-log-view" onclick="openLogsModal()">
                 <i class="bi bi-journal-text"></i> Log ทำรายการ
             </button>
+            <button class="btn-deduct-overdue" onclick="openDeductOverdueModal()">
+                <i class="bi bi-cash-coin"></i> หักเงินงานเลยกำหนด
+            </button>
         </div>
         <div class="search-area-wrapper">
             <div class="date-filter-wrapper">
@@ -856,7 +900,8 @@
 </div>
 
 <script>
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwgtRIsbNy2idbe6AEPrgaQ614E_7eqgocsILiOrWrN8EGa4Dm8FU2HxJF6WerbDp45/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxkcC7BfuORyf49NVmGnzpCseHZRMqrX7ZsXupZP72vjJRpcwkRpnqHYSitgySBEAUV/exec';
+    const ADMIN_OTP_EMAIL = 'book016boat@gmail.com';
 
     const jobTypes = [
         "Complaint", "MGM ปรับลด", "ยกเลิกบริการ (ปกติ)", "ยกเลิกบริการ (5P)", "MNP",
@@ -865,6 +910,9 @@
         "ส่งเรื่องตรวจสอบ", "ขอเงินคืน" , "งานเก็บไว้เช็ค" , "TRUE MOBILE CARE" ,
         "ฝากไฟล์งานเฉยๆ"
     ];
+
+    const VALID_DEDUCTION_EMPLOYEES = ["ศุภกฤต", "ปิยะพร", "กรทักษ์", "ธนภัทร", "สริตา", "จิดาภา"];
+    const EXEMPT_JOB_TYPES = ["Complaint", "MGM ปรับลด"];
 
     let fullData = [];
     let filteredData = [];
@@ -1063,6 +1111,187 @@
                 scrollToTop();
             }
         });
+    }
+
+    async function openDeductOverdueModal() {
+        const eligibleJobs = fullData.filter(row => {
+            const staff = String(row[4] || "").trim();
+            const jobType = String(row[8] || "").trim();
+            const isDaily = row._isDaily;
+            const isOverdue = row._isOverdue;
+            const autoDeductStatus = String(row[14] || "").trim();
+
+            if (!isOverdue || isDaily) return false;
+            if (autoDeductStatus === "DEDUCTED") return false;
+            if (EXEMPT_JOB_TYPES.includes(jobType)) return false;
+            if (!VALID_DEDUCTION_EMPLOYEES.includes(staff)) return false;
+            return true;
+        });
+
+        if (eligibleJobs.length === 0) {
+            Swal.fire({
+                title: 'ไม่มีงานเลยกำหนดที่ต้องหักเงิน',
+                text: 'ไม่พบรายการงานเลยกำหนดที่เข้าเงื่อนไขหักเงิน (หรืองานเลยกำหนดทั้งหมดถูกส่งหักเงินเรียบร้อยแล้ว)',
+                icon: 'info',
+                confirmButtonText: 'รับทราบ',
+                confirmButtonColor: '#007aff',
+                customClass: { popup: 'swal-modal-custom' }
+            });
+            return;
+        }
+
+        let rowsHtml = '';
+        eligibleJobs.forEach(row => {
+            const reportId = row[11] || '-';
+            const jobType = row[8] || 'ทั่วไป';
+            const staff = row[4] || '-';
+            const deadline = fixDate(row[10]);
+
+            rowsHtml += `
+                <tr>
+                    <td><span class="case-id-badge" style="margin-top:0; margin-bottom:4px;">CASE ID: ${reportId}</span><br><small style="color:var(--text-light);">${jobType}</small></td>
+                    <td style="font-weight:600;">${staff}</td>
+                    <td style="color:var(--ios-red); font-weight:700; white-space:nowrap;">${deadline}</td>
+                    <td style="color:var(--ios-red); font-weight:700; white-space:nowrap;">10 บาท</td>
+                </tr>
+            `;
+        });
+
+        const totalAmount = eligibleJobs.length * 10;
+
+        const confirmStep = await Swal.fire({
+            title: `<i class="bi bi-cash-coin" style="color:var(--ios-red);"></i> ยืนยันหักเงินงานเลยกำหนด (${eligibleJobs.length} รายการ)`,
+            customClass: { popup: 'swal-modal-custom swal-rect-desktop' },
+            html: `
+                <p style="font-size:14px; color:var(--text-main); background:#fff8ed; border:1px solid rgba(255,149,0,0.3); padding:12px 14px; border-radius:12px; margin-bottom:12px; text-align:left; line-height:1.5;">
+                    <i class="bi bi-shield-lock-fill" style="color:var(--ios-orange);"></i> 
+                    ระบบจะส่งรหัสยืนยัน <strong>OTP 6 หลัก</strong> ไปยังอีเมลผู้ดูแล <strong>${ADMIN_OTP_EMAIL}</strong><br>
+                    เมื่อยืนยัน OTP ถูกต้อง ระบบจะส่งข้อมูลหักเงินอัตโนมัติ (รายการละ 10 บาท รวมทั้งสิ้น <strong style="color:var(--ios-red);">${totalAmount} บาท</strong>) ไปยังระบบหักเงินทันที
+                </p>
+                <div class="modal-table-scroll">
+                    <table class="modal-table">
+                        <thead>
+                            <tr>
+                                <th>CASE ID / ประเภทงาน</th>
+                                <th>พนักงานที่ถูกหัก</th>
+                                <th>วันครบกำหนด</th>
+                                <th>ยอดหักเงิน</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-envelope-check-fill"></i> ส่งรหัส OTP ไปที่ Email ผู้ดูแล',
+            confirmButtonColor: '#FF3B30',
+            cancelButtonText: 'ยกเลิก',
+            allowOutsideClick: false
+        });
+
+        if (!confirmStep.isConfirmed) return;
+
+        Swal.fire({
+            title: 'กำลังส่งรหัส OTP...',
+            text: `กำลังส่งรหัสยืนยันไปยัง ${ADMIN_OTP_EMAIL}`,
+            customClass: { popup: 'swal-modal-custom' },
+            allowOutsideClick: false,
+            didOpen: () => Swal.showLoading()
+        });
+
+        try {
+            const otpRes = await fetch(SCRIPT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    action: "sendOverdueDeductOtp",
+                    email: ADMIN_OTP_EMAIL,
+                    jobCount: eligibleJobs.length,
+                    totalAmount: totalAmount
+                })
+            });
+            const otpJson = await otpRes.json();
+
+            if (otpJson.status !== "success") {
+                throw new Error(otpJson.message || "ไม่สามารถส่ง OTP ได้");
+            }
+
+            const otpVerifyStep = await Swal.fire({
+                title: '<i class="bi bi-shield-check" style="color:var(--ios-blue);"></i> กรอกรหัสยืนยัน OTP',
+                customClass: { popup: 'swal-modal-custom' },
+                html: `
+                    <p style="font-size:14px; color:var(--text-light); margin-bottom:8px;">
+                        ส่งรหัส OTP 6 หลักไปยัง <strong>${ADMIN_OTP_EMAIL}</strong> เรียบร้อยแล้ว<br>
+                        <small style="color:var(--ios-orange);">(รหัสมีอายุ 5 นาที | รหัสอ้างอิง: ${otpJson.refCode || '-'})</small>
+                    </p>
+                    <input type="text" id="adminOtpInput" class="otp-input-box" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
+                `,
+                showCancelButton: true,
+                confirmButtonText: '<i class="bi bi-check-circle-fill"></i> ยืนยันและหักเงินทันที',
+                confirmButtonColor: '#34C759',
+                cancelButtonText: 'ยกเลิก',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    const inp = document.getElementById('adminOtpInput');
+                    if (inp) inp.focus();
+                },
+                preConfirm: () => {
+                    const otpVal = document.getElementById('adminOtpInput').value.trim();
+                    if (!/^\d{6}$/.test(otpVal)) {
+                        Swal.showValidationMessage('กรุณากรอกรหัส OTP ตัวเลข 6 หลักให้ครบถ้วน');
+                        return false;
+                    }
+                    return otpVal;
+                }
+            });
+
+            if (!otpVerifyStep.isConfirmed) return;
+
+            Swal.fire({
+                title: 'กำลังตรวจสอบ OTP และดำเนินการหักเงิน...',
+                customClass: { popup: 'swal-modal-custom' },
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            const targetReportIds = eligibleJobs.map(r => String(r[11]).trim());
+
+            const executeRes = await fetch(SCRIPT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    action: "executeOverdueDeductionWithOtp",
+                    email: ADMIN_OTP_EMAIL,
+                    otp: otpVerifyStep.value,
+                    reportIds: targetReportIds
+                })
+            });
+            const executeJson = await executeRes.json();
+
+            if (executeJson.status === "success") {
+                await Swal.fire({
+                    title: 'หักเงินงานเลยกำหนดสำเร็จ!',
+                    html: `ดำเนินการส่งหักเงินเรียบร้อยแล้วจำนวน <strong>${executeJson.deductedCount || 0} รายการ</strong>` +
+                          (executeJson.skippedCount ? `<br><small style="color:var(--text-light);">(ข้ามรายการที่เคยหักแล้ว ${executeJson.skippedCount} รายการ)</small>` : ''),
+                    icon: 'success',
+                    confirmButtonText: 'ตกลง',
+                    confirmButtonColor: '#007aff',
+                    customClass: { popup: 'swal-modal-custom' }
+                });
+                loadData(true);
+            } else {
+                throw new Error(executeJson.message || "รหัส OTP ไม่ถูกต้องหรือหมดอายุ");
+            }
+        } catch (err) {
+            Swal.fire({
+                title: 'ดำเนินการไม่สำเร็จ',
+                text: err.message,
+                icon: 'error',
+                confirmButtonText: 'ปิด',
+                confirmButtonColor: '#FF3B30',
+                customClass: { popup: 'swal-modal-custom' }
+            });
+        }
     }
 
     function updateStats(data) {
@@ -1281,7 +1510,7 @@
                     const dDate = parseCustomDate(row[10]);
                     isOverdue = dDate && dDate < today;
                 }
-                row._searchStr = row.join(' ').toLowerCase();
+                row._searchStr = row.slice(0, 14).join(' ').toLowerCase();
                 row._deadlineStr = deadlineStr;
                 row._isDaily = isDaily;
                 row._isPinned = isPinned;
@@ -1347,6 +1576,7 @@
             const isOverdueItem = row._isOverdue;
             const currentJobType = row[8] || "ทั่วไป";
             const isComplaintType = currentJobType === "Complaint";
+            const isDeducted = String(row[14] || "").trim() === "DEDUCTED";
 
             tr.innerHTML = `
                 <td style="white-space:nowrap;"><strong>${fixDate(row[0])}</strong><br><span class="case-id-badge">CASE ID: ${reportId}</span></td>
@@ -1375,7 +1605,7 @@
                             <button class="btn-delete" onclick="deleteData('${reportId}')" title="ลบรายการ"><i class="bi bi-trash3-fill"></i></button>
                         </div>
                         ${isDaily ? `<span class="deadline-label-small" style="background:#f5eeff; color:var(--ios-purple); border-color:rgba(142,90,255,0.2);">แสดงทุกวัน (Infinity)</span>` : 
-                          (deadlineDate !== "-" ? `<span class="deadline-label-small" style="${isOverdueItem ? 'background:#fff0f0; color:var(--ios-red); border-color:rgba(255,59,48,0.3);' : ''}">${isOverdueItem ? 'เลยกำหนด : ' : 'ครบกำหนด : '}${deadlineDate}</span>` : '')}
+                          (deadlineDate !== "-" ? `<span class="deadline-label-small" style="${isOverdueItem ? 'background:#fff0f0; color:var(--ios-red); border-color:rgba(255,59,48,0.3);' : ''}">${isOverdueItem ? 'เลยกำหนด : ' : 'ครบกำหนด : '}${deadlineDate}${isDeducted ? ' (หักเงินแล้ว)' : ''}</span>` : '')}
                     </div>
                 </td>
             `;
