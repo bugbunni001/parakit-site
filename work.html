@@ -600,18 +600,20 @@
         .detail-view-item { background: #f9f9f9; padding: 10px 14px; border-radius: 14px; border: 1.5px solid #f0f0f5; word-break: break-word; }
         .detail-view-item .val { font-size: 14.5px; font-weight: 600; color: var(--text-main); display: block; }
 
+        /* กล่องรายละเอียด: แสดง 9 บรรทัดเริ่มต้น และเลื่อน scroll bar ในช่องเมื่อเกิน 9 บรรทัด */
         .detail-box-scroll { 
-            min-height: 90px; 
-            height: auto; 
-            max-height: none; 
-            overflow: visible; 
+            line-height: 1.55;
+            height: calc(14.5px * 1.55 * 9 + 22px);
+            max-height: calc(14.5px * 1.55 * 9 + 22px);
+            overflow-y: auto; 
         }
         .swal-textarea-responsive { 
-            min-height: 90px; 
-            height: auto;
             line-height: 1.55;
+            height: calc(14px * 1.55 * 9 + 22px);
+            min-height: calc(14px * 1.55 * 9 + 22px);
+            max-height: calc(14px * 1.55 * 9 + 22px);
             resize: none; 
-            overflow: hidden; 
+            overflow-y: auto; 
             display: block;
         }
 
@@ -630,15 +632,6 @@
             }
             .swal-rect-desktop .swal-span-2 {
                 grid-column: span 2;
-            }
-            .swal-rect-desktop .swal-textarea-responsive {
-                min-height: 82px;
-            }
-            .swal-rect-desktop .detail-box-scroll {
-                min-height: 80px;
-                height: auto;
-                max-height: none;
-                overflow: visible;
             }
             .swal-rect-desktop .file-list {
                 flex-direction: row;
@@ -686,15 +679,6 @@
             .status-toggle-btn {
                 padding: 10px !important;
                 font-size: 13px !important;
-            }
-            .detail-box-scroll {
-                min-height: 90px !important;
-                height: auto !important;
-                max-height: none !important;
-                overflow: visible !important;
-            }
-            .swal-textarea-responsive {
-                min-height: 95px !important;
             }
             .swal2-actions {
                 width: 100% !important;
@@ -897,14 +881,6 @@
     function generateReportId() {
         return Math.floor(1000000000 + Math.random() * 9000000000).toString();
     }
-
-    /* ฟังก์ชันขยายช่องพิมพ์ (Textarea) ตามจำนวนบรรทัดอัตโนมัติ */
-    window.autoResizeTextarea = function(el) {
-        if (!el) return;
-        const minH = window.innerWidth >= 900 ? 82 : 95;
-        el.style.height = 'auto';
-        el.style.height = Math.max(el.scrollHeight + 4, minH) + 'px';
-    };
 
     function loadButtonPosition() {
         const savedLeft = localStorage.getItem('floatBtnLeft');
@@ -1819,14 +1795,11 @@
 
                     <div class="swal-field-full">
                         <label class="swal-label">รายละเอียด</label>
-                        <textarea id="jobDetail" class="swal-input-styled swal-textarea-responsive" oninput="autoResizeTextarea(this)"></textarea>
+                        <textarea id="jobDetail" rows="9" class="swal-input-styled swal-textarea-responsive"></textarea>
                         <div id="selectedFileList" class="file-list"></div>
                     </div>
                 </div>
             `,
-            didOpen: () => {
-                autoResizeTextarea(document.getElementById('jobDetail'));
-            },
             showCancelButton: true, confirmButtonText: 'บันทึกข้อมูล', preConfirm: async () => {
                 const memberIdVal = document.getElementById('memberId').value.trim();
                 const phoneVal = document.getElementById('phone').value.trim();
@@ -1960,14 +1933,13 @@
 
                     <div class="swal-field-full">
                         <label class="swal-label">รายละเอียด</label>
-                        <textarea id="swal-jobDetail" class="swal-input-styled swal-textarea-responsive" oninput="autoResizeTextarea(this)">${String(item[6] || '').replace(/^'/, '')}</textarea>
+                        <textarea id="swal-jobDetail" rows="9" class="swal-input-styled swal-textarea-responsive">${String(item[6] || '').replace(/^'/, '')}</textarea>
                         <div id="selectedFileList" class="file-list"></div>
                     </div>
                 </div>
             `,
             didOpen: () => {
                 renderSelectedFiles();
-                autoResizeTextarea(document.getElementById('swal-jobDetail'));
             },
             showDenyButton: true,
             showCancelButton: true,
@@ -2029,11 +2001,6 @@
             }
         });
     }
-
-    window.addEventListener('resize', () => {
-        const activeTextarea = document.querySelector('.swal2-container .swal-textarea-responsive');
-        if (activeTextarea) autoResizeTextarea(activeTextarea);
-    });
 
     window.onload = () => { 
         loadButtonPosition(); 
