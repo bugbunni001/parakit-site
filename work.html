@@ -651,6 +651,7 @@
             font-size: 14px; outline: none; transition: 0.2s; background: #f9f9f9;
         }
         .swal-input-styled:focus { border-color: var(--ios-blue); background: #fff; box-shadow: 0 0 0 4px rgba(0,122,255,0.1); }
+        .swal-input-styled:disabled { background: #efeff4; color: #8e8e93; cursor: not-allowed; }
         
         .detail-view-item { background: #f9f9f9; padding: 10px 14px; border-radius: 14px; border: 1.5px solid #f0f0f5; word-break: break-word; }
         .detail-view-item .val { font-size: 14.5px; font-weight: 600; color: var(--text-main); display: block; }
@@ -929,6 +930,11 @@
     let isDragging = false;
     let startX, startY, shiftX, shiftY;
 
+    function getTodayInputDate() {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
     function parseCustomDate(dateVal) {
         if (!dateVal || dateVal === "-" || dateVal === "") return null;
         if (dateVal instanceof Date) return isNaN(dateVal) ? null : dateVal;
@@ -1048,10 +1054,23 @@
 
     function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
-    window.toggleModalStatusBtn = function(btn, hiddenInputId) {
+    window.toggleModalStatusBtn = function(btn, hiddenInputId, deadlineInputId) {
         const isActive = btn.classList.toggle('active');
         const inputEl = document.getElementById(hiddenInputId);
         if (inputEl) inputEl.value = isActive ? "true" : "false";
+
+        if (deadlineInputId) {
+            const deadlineEl = document.getElementById(deadlineInputId);
+            if (deadlineEl) {
+                if (isActive) {
+                    deadlineEl.value = "";
+                    deadlineEl.disabled = true;
+                } else {
+                    deadlineEl.disabled = false;
+                    deadlineEl.value = getTodayInputDate();
+                }
+            }
+        }
     };
 
     function checkAndAlertOverdueJobs(isIntervalTrigger = false) {
@@ -1685,15 +1704,20 @@
 
     async function toggleDaily(reportId) {
         const idx = fullData.findIndex(r => r[11] == reportId);
-        if(idx !== -1) {
+        let turnedOffDaily = false;
+        const todayStr = getTodayInputDate();
+
+        if (idx !== -1) {
             fullData[idx]._isDaily = !fullData[idx]._isDaily;
             fullData[idx][12] = String(fullData[idx]._isDaily);
             if (fullData[idx]._isDaily) {
                 fullData[idx]._isOverdue = false;
-            } else if (fullData[idx][10] && fullData[idx][10] !== "-" && fullData[idx][10] !== "") {
-                const today = new Date(); today.setHours(0,0,0,0);
-                const dDate = parseCustomDate(fullData[idx][10]);
-                fullData[idx]._isOverdue = dDate && dDate < today;
+            } else {
+                turnedOffDaily = true;
+                fullData[idx][10] = todayStr;
+                fullData[idx]._deadlineStr = todayStr;
+                fullData[idx]._isOverdue = false;
+                fullData[idx]._searchStr = fullData[idx].slice(0, 14).join(' ').toLowerCase();
             }
             filterData(); updateStats(fullData);
         }
@@ -1702,7 +1726,34 @@
                 method: 'POST', 
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({ action: "toggleDaily", reportId: reportId }) 
-            }); 
+            });
+
+            if (turnedOffDaily && idx !== -1) {
+                const row = fullData[idx];
+                const rawFiles = (row[5] && row[5] !== "-" && row[5] !== "") ? row[5].split(", ") : [];
+                await fetch(SCRIPT_URL, { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: "update",
+                        reportId: reportId,
+                        date: formatForInputDate(row[0]),
+                        memberId: "'" + String(row[1] || '').replace(/^'/, ''),
+                        name: row[2] || '',
+                        phone: "'" + String(row[3] || '').replace(/^'/, ''),
+                        staff: row[4] || '',
+                        jobDetail: "'" + String(row[6] || '').replace(/^'/, ''),
+                        jobType: row[8] || '',
+                        deadline: todayStr,
+                        isPinned: String(row._isPinned),
+                        isProcessing: String(row._isProcessing),
+                        isDaily: "false",
+                        password: "'" + String(row[13] || '').replace(/^'/, ''),
+                        existingFiles: rawFiles,
+                        files: []
+                    }) 
+                });
+            }
         } catch (e) { console.log("Toggle daily sync failed"); }
     }
 
@@ -2027,8 +2078,8 @@
             html: `
                 <div class="swal-form-container">
                     <div class="swal-span-2"><label class="swal-label">ประเภทงาน</label><select id="jobType" class="swal-input-styled">${typeOptions}</select></div>
-                    <div><label class="swal-label">วันที่ดำเนินการ</label><input type="date" id="date" class="swal-input-styled" value="${new Date().toISOString().split('T')[0]}"></div>
-                    <div><label class="swal-label">วันครบกำหนดงาน</label><input type="date" id="deadline" class="swal-input-styled"></div>
+                    <div><label class="swal-label">วันที่ดำเนินการ</label><input type="date" id="date" class="swal-input-styled" value="${getTodayInputDate()}"></div>
+                    <div><label class="swal-label">วันครบกำหนดงาน <span style="color:var(--ios-red);">*</span></label><input type="date" id="deadline" class="swal-input-styled"></div>
 
                     <div><label class="swal-label">หมายเลขสมาชิก</label><input type="text" id="memberId" class="swal-input-styled" placeholder="TMH/TOL/TVS"></div>
                     <div><label class="swal-label">ชื่อลูกค้า</label><input type="text" id="name" class="swal-input-styled"></div>
@@ -2044,7 +2095,7 @@
                             <button type="button" class="status-toggle-btn process-btn" onclick="toggleModalStatusBtn(this, 'add-isProcessing')">
                                 <i class="bi bi-clock-history"></i> กำลังดำเนินการ
                             </button>
-                            <button type="button" class="status-toggle-btn daily-btn" onclick="toggleModalStatusBtn(this, 'add-isDaily')">
+                            <button type="button" class="status-toggle-btn daily-btn" onclick="toggleModalStatusBtn(this, 'add-isDaily', 'deadline')">
                                 <i class="bi bi-infinity"></i> แสดงทุกวัน
                             </button>
                         </div>
@@ -2072,13 +2123,24 @@
                 const memberIdVal = document.getElementById('memberId').value.trim();
                 const phoneVal = document.getElementById('phone').value.trim();
                 const staffVal = document.getElementById('staff').value;
-                if (!memberIdVal || !phoneVal || !staffVal) { Swal.showValidationMessage('กรุณากรอกข้อมูลและเลือกชื่อพนักงานให้ครบถ้วน'); return false; }
+                const deadlineVal = document.getElementById('deadline').value;
+                const isDailyVal = document.getElementById('add-isDaily').value === "true";
+
+                if (!memberIdVal || !phoneVal || !staffVal) { 
+                    Swal.showValidationMessage('กรุณากรอกข้อมูลและเลือกชื่อพนักงานให้ครบถ้วน'); 
+                    return false; 
+                }
+                if (!isDailyVal && !deadlineVal) {
+                    Swal.showValidationMessage('กรุณาเลือกวันครบกำหนดงาน หรือกดเลือก "แสดงทุกวัน"');
+                    return false;
+                }
+
                 return { 
                     action: "insert", reportId: newId, 
                     jobType: document.getElementById('jobType').value, date: document.getElementById('date').value, 
                     memberId: "'" + memberIdVal, name: document.getElementById('name').value, phone: "'" + phoneVal, 
                     staff: staffVal, jobDetail: "'" + document.getElementById('jobDetail').value, 
-                    deadline: document.getElementById('deadline').value, 
+                    deadline: isDailyVal ? "" : deadlineVal, 
                     isPinned: document.getElementById('add-isPinned').value,
                     isProcessing: document.getElementById('add-isProcessing').value,
                     isDaily: document.getElementById('add-isDaily').value,
@@ -2165,7 +2227,7 @@
                 <div class="swal-form-container">
                     <div class="swal-span-2"><label class="swal-label">ประเภทงาน</label><select id="swal-jobType" class="swal-input-styled">${typeOptions}</select></div>
                     <div><label class="swal-label">วันที่</label><input type="date" id="swal-date" class="swal-input-styled" value="${formatForInputDate(item[0])}"></div>
-                    <div><label class="swal-label">วันครบกำหนดงาน</label><input type="date" id="swal-deadline" class="swal-input-styled" value="${formatForInputDate(item[10])}"></div>
+                    <div><label class="swal-label">วันครบกำหนดงาน <span style="color:var(--ios-red);">*</span></label><input type="date" id="swal-deadline" class="swal-input-styled" value="${initDaily ? '' : formatForInputDate(item[10])}" ${initDaily ? 'disabled' : ''}></div>
 
                     <div><label class="swal-label">รหัสสมาชิก</label><input type="text" id="swal-memberId" class="swal-input-styled" value="${String(item[1]||'').replace(/^'/, '')}"></div>
                     <div><label class="swal-label">ชื่อลูกค้า</label><input type="text" id="swal-name" class="swal-input-styled" value="${item[2]||''}"></div>
@@ -2181,7 +2243,7 @@
                             <button type="button" class="status-toggle-btn process-btn ${initProcessing ? 'active' : ''}" onclick="toggleModalStatusBtn(this, 'swal-isProcessing')">
                                 <i class="bi bi-clock-history"></i> กำลังดำเนินการ
                             </button>
-                            <button type="button" class="status-toggle-btn daily-btn ${initDaily ? 'active' : ''}" onclick="toggleModalStatusBtn(this, 'swal-isDaily')">
+                            <button type="button" class="status-toggle-btn daily-btn ${initDaily ? 'active' : ''}" onclick="toggleModalStatusBtn(this, 'swal-isDaily', 'swal-deadline')">
                                 <i class="bi bi-infinity"></i> แสดงทุกวัน
                             </button>
                         </div>
@@ -2218,13 +2280,25 @@
                 const memberIdVal = document.getElementById('swal-memberId').value.trim();
                 const phoneVal = document.getElementById('swal-phone').value.trim();
                 const staffVal = document.getElementById('swal-staff').value;
-                if (!memberIdVal || !phoneVal || !staffVal) { Swal.showValidationMessage('กรุณากรอกข้อมูลและเลือกชื่อพนักงานให้ครบถ้วน'); return false; }
+                const deadlineVal = document.getElementById('swal-deadline').value;
+                const isDailyVal = document.getElementById('swal-isDaily').value === "true";
+
+                if (!memberIdVal || !phoneVal || !staffVal) { 
+                    Swal.showValidationMessage('กรุณากรอกข้อมูลและเลือกชื่อพนักงานให้ครบถ้วน'); 
+                    return false; 
+                }
+                if (!isDailyVal && !deadlineVal) {
+                    Swal.showValidationMessage('กรุณาเลือกวันครบกำหนดงาน หรือกดเลือก "แสดงทุกวัน"');
+                    return false;
+                }
+
                 return { 
                     action: "update", reportId: item[11], date: document.getElementById('swal-date').value, 
                     memberId: "'" + memberIdVal, 
                     name: document.getElementById('swal-name').value, phone: "'" + phoneVal, 
                     staff: staffVal, jobDetail: "'" + document.getElementById('swal-jobDetail').value, 
-                    jobType: document.getElementById('swal-jobType').value, deadline: document.getElementById('swal-deadline').value,
+                    jobType: document.getElementById('swal-jobType').value, 
+                    deadline: isDailyVal ? "" : deadlineVal,
                     isPinned: document.getElementById('swal-isPinned').value,
                     isProcessing: document.getElementById('swal-isProcessing').value,
                     isDaily: document.getElementById('swal-isDaily').value,
