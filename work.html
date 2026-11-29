@@ -559,12 +559,15 @@
         .swal2-container { 
             z-index: 9999 !important; 
             padding: 12px !important;
+            overflow-y: auto !important;
+            align-items: flex-start !important;
         }
         .swal-modal-custom { 
             border-radius: 26px !important; 
             padding: 20px 24px !important; 
             max-width: 100% !important;
             box-sizing: border-box !important;
+            margin: auto !important;
         }
         .swal2-title { 
             font-weight: 700 !important; 
@@ -575,7 +578,7 @@
         .swal2-html-container {
             margin: 8px 0 0 !important;
             padding: 0 !important;
-            overflow-x: hidden !important;
+            overflow: visible !important;
         }
 
         .swal-form-container { 
@@ -597,8 +600,20 @@
         .detail-view-item { background: #f9f9f9; padding: 10px 14px; border-radius: 14px; border: 1.5px solid #f0f0f5; word-break: break-word; }
         .detail-view-item .val { font-size: 14.5px; font-weight: 600; color: var(--text-main); display: block; }
 
-        .detail-box-scroll { min-height: 110px; max-height: 200px; overflow-y: auto; }
-        .swal-textarea-responsive { height: 110px; resize: vertical; }
+        .detail-box-scroll { 
+            min-height: 90px; 
+            height: auto; 
+            max-height: none; 
+            overflow: visible; 
+        }
+        .swal-textarea-responsive { 
+            min-height: 90px; 
+            height: auto;
+            line-height: 1.55;
+            resize: none; 
+            overflow: hidden; 
+            display: block;
+        }
 
         /* สำหรับหน้าจอ PC: ปรับป๊อปอัปเป็นทรงสี่เหลี่ยมผืนผ้าแนวนอน เกลี่ยข้อมูล 4 คอลัมน์ให้พอดีหน้าจอ */
         @media (min-width: 900px) {
@@ -617,11 +632,13 @@
                 grid-column: span 2;
             }
             .swal-rect-desktop .swal-textarea-responsive {
-                height: 82px;
+                min-height: 82px;
             }
             .swal-rect-desktop .detail-box-scroll {
                 min-height: 80px;
-                max-height: 135px;
+                height: auto;
+                max-height: none;
+                overflow: visible;
             }
             .swal-rect-desktop .file-list {
                 flex-direction: row;
@@ -644,7 +661,7 @@
                 max-width: 100% !important;
                 padding: 16px 14px !important;
                 border-radius: 22px !important;
-                margin: 0 !important;
+                margin: auto !important;
             }
             .swal2-title {
                 font-size: 1.15rem !important;
@@ -672,10 +689,12 @@
             }
             .detail-box-scroll {
                 min-height: 90px !important;
-                max-height: 160px !important;
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
             }
             .swal-textarea-responsive {
-                height: 100px !important;
+                min-height: 95px !important;
             }
             .swal2-actions {
                 width: 100% !important;
@@ -878,6 +897,14 @@
     function generateReportId() {
         return Math.floor(1000000000 + Math.random() * 9000000000).toString();
     }
+
+    /* ฟังก์ชันขยายช่องพิมพ์ (Textarea) ตามจำนวนบรรทัดอัตโนมัติ */
+    window.autoResizeTextarea = function(el) {
+        if (!el) return;
+        const minH = window.innerWidth >= 900 ? 82 : 95;
+        el.style.height = 'auto';
+        el.style.height = Math.max(el.scrollHeight + 4, minH) + 'px';
+    };
 
     function loadButtonPosition() {
         const savedLeft = localStorage.getItem('floatBtnLeft');
@@ -1792,11 +1819,14 @@
 
                     <div class="swal-field-full">
                         <label class="swal-label">รายละเอียด</label>
-                        <textarea id="jobDetail" class="swal-input-styled swal-textarea-responsive"></textarea>
+                        <textarea id="jobDetail" class="swal-input-styled swal-textarea-responsive" oninput="autoResizeTextarea(this)"></textarea>
                         <div id="selectedFileList" class="file-list"></div>
                     </div>
                 </div>
             `,
+            didOpen: () => {
+                autoResizeTextarea(document.getElementById('jobDetail'));
+            },
             showCancelButton: true, confirmButtonText: 'บันทึกข้อมูล', preConfirm: async () => {
                 const memberIdVal = document.getElementById('memberId').value.trim();
                 const phoneVal = document.getElementById('phone').value.trim();
@@ -1930,12 +1960,15 @@
 
                     <div class="swal-field-full">
                         <label class="swal-label">รายละเอียด</label>
-                        <textarea id="swal-jobDetail" class="swal-input-styled swal-textarea-responsive">${String(item[6] || '').replace(/^'/, '')}</textarea>
+                        <textarea id="swal-jobDetail" class="swal-input-styled swal-textarea-responsive" oninput="autoResizeTextarea(this)">${String(item[6] || '').replace(/^'/, '')}</textarea>
                         <div id="selectedFileList" class="file-list"></div>
                     </div>
                 </div>
             `,
-            didOpen: () => renderSelectedFiles(),
+            didOpen: () => {
+                renderSelectedFiles();
+                autoResizeTextarea(document.getElementById('swal-jobDetail'));
+            },
             showDenyButton: true,
             showCancelButton: true,
             confirmButtonText: 'บันทึกการแก้ไข',
@@ -1996,6 +2029,11 @@
             }
         });
     }
+
+    window.addEventListener('resize', () => {
+        const activeTextarea = document.querySelector('.swal2-container .swal-textarea-responsive');
+        if (activeTextarea) autoResizeTextarea(activeTextarea);
+    });
 
     window.onload = () => { 
         loadButtonPosition(); 
