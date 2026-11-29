@@ -900,7 +900,7 @@
 </div>
 
 <script>
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxkcC7BfuORyf49NVmGnzpCseHZRMqrX7ZsXupZP72vjJRpcwkRpnqHYSitgySBEAUV/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzgVMBcYhCy9X5usHeuEtzSJbEgdTzX41JG7ccVaYjsXvMhYycUktnZXSJbwbhobMkj/exec';
     const ADMIN_OTP_EMAIL = 'book016boat@gmail.com';
 
     const jobTypes = [
@@ -1165,7 +1165,7 @@
             html: `
                 <p style="font-size:14px; color:var(--text-main); background:#fff8ed; border:1px solid rgba(255,149,0,0.3); padding:12px 14px; border-radius:12px; margin-bottom:12px; text-align:left; line-height:1.5;">
                     <i class="bi bi-shield-lock-fill" style="color:var(--ios-orange);"></i> 
-                    ระบบจะส่งรหัสยืนยัน <strong>OTP 6 หลัก</strong> ไปยังอีเมลผู้ดูแล <strong>${ADMIN_OTP_EMAIL}</strong><br>
+                    ระบบจะส่งรหัสยืนยัน <strong>OTP 6 หลัก</strong> ไปยังอีเมลผู้ดูแล<br>
                     เมื่อยืนยัน OTP ถูกต้อง ระบบจะส่งข้อมูลหักเงินอัตโนมัติ (รายการละ 10 บาท รวมทั้งสิ้น <strong style="color:var(--ios-red);">${totalAmount} บาท</strong>) ไปยังระบบหักเงินทันที
                 </p>
                 <div class="modal-table-scroll">
@@ -1193,7 +1193,7 @@
 
         Swal.fire({
             title: 'กำลังส่งรหัส OTP...',
-            text: `กำลังส่งรหัสยืนยันไปยัง ${ADMIN_OTP_EMAIL}`,
+            text: 'กำลังส่งรหัสยืนยันไปยังอีเมลผู้ดูแล',
             customClass: { popup: 'swal-modal-custom' },
             allowOutsideClick: false,
             didOpen: () => Swal.showLoading()
@@ -1221,7 +1221,7 @@
                 customClass: { popup: 'swal-modal-custom' },
                 html: `
                     <p style="font-size:14px; color:var(--text-light); margin-bottom:8px;">
-                        ส่งรหัส OTP 6 หลักไปยัง <strong>${ADMIN_OTP_EMAIL}</strong> เรียบร้อยแล้ว<br>
+                        ส่งรหัส OTP 6 หลักไปยังอีเมลผู้ดูแลเรียบร้อยแล้ว<br>
                         <small style="color:var(--ios-orange);">(รหัสมีอายุ 5 นาที | รหัสอ้างอิง: ${otpJson.refCode || '-'})</small>
                     </p>
                     <input type="text" id="adminOtpInput" class="otp-input-box" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
@@ -1576,7 +1576,14 @@
             const isOverdueItem = row._isOverdue;
             const currentJobType = row[8] || "ทั่วไป";
             const isComplaintType = currentJobType === "Complaint";
-            const isDeducted = String(row[14] || "").trim() === "DEDUCTED";
+            const deductStatus = String(row[14] || "").trim();
+
+            let deductStatusBadge = "";
+            if (deductStatus === "DEDUCTED") {
+                deductStatusBadge = " (หักเงินแล้ว)";
+            } else if (deductStatus === "CANCELLED") {
+                deductStatusBadge = " (ยกเลิกการหักเงิน)";
+            }
 
             tr.innerHTML = `
                 <td style="white-space:nowrap;"><strong>${fixDate(row[0])}</strong><br><span class="case-id-badge">CASE ID: ${reportId}</span></td>
@@ -1605,7 +1612,7 @@
                             <button class="btn-delete" onclick="deleteData('${reportId}')" title="ลบรายการ"><i class="bi bi-trash3-fill"></i></button>
                         </div>
                         ${isDaily ? `<span class="deadline-label-small" style="background:#f5eeff; color:var(--ios-purple); border-color:rgba(142,90,255,0.2);">แสดงทุกวัน (Infinity)</span>` : 
-                          (deadlineDate !== "-" ? `<span class="deadline-label-small" style="${isOverdueItem ? 'background:#fff0f0; color:var(--ios-red); border-color:rgba(255,59,48,0.3);' : ''}">${isOverdueItem ? 'เลยกำหนด : ' : 'ครบกำหนด : '}${deadlineDate}${isDeducted ? ' (หักเงินแล้ว)' : ''}</span>` : '')}
+                          (deadlineDate !== "-" ? `<span class="deadline-label-small" style="${isOverdueItem ? 'background:#fff0f0; color:var(--ios-red); border-color:rgba(255,59,48,0.3);' : ''}">${isOverdueItem ? 'เลยกำหนด : ' : 'ครบกำหนด : '}${deadlineDate}${deductStatusBadge}</span>` : '')}
                     </div>
                 </td>
             `;
@@ -1861,9 +1868,9 @@
             } else {
                 logsData.forEach(row => {
                     let actionBadgeColor = 'background:#eef7ff; color:var(--ios-blue);';
-                    if(row.actionType.includes("ลบ")) actionBadgeColor = 'background:#fff0f0; color:var(--ios-red);';
+                    if(row.actionType.includes("ลบ") || row.actionType.includes("ยกเลิก")) actionBadgeColor = 'background:#fff0f0; color:var(--ios-red);';
                     if(row.actionType.includes("แก้ไข")) actionBadgeColor = 'background:#eef7ed; color:var(--ios-green);';
-                    if(row.actionType.includes("หักเงิน")) actionBadgeColor = 'background:#fff8ed; color:var(--ios-orange);';
+                    if(row.actionType.includes("หักเงิน") && !row.actionType.includes("ยกเลิก")) actionBadgeColor = 'background:#fff8ed; color:var(--ios-orange);';
                     
                     tableRowsHtml += `
                         <tr>
