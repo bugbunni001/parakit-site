@@ -358,15 +358,18 @@
         td { padding: 16px 15px; border-bottom: 1px solid rgba(255,255,255,0.4); font-size: 14px; vertical-align: middle; transition: 0.2s; }
         tbody tr:hover td { background: rgba(255, 255, 255, 0.4); }
 
-        .report-id-label {
-            font-size: 10px;
-            color: var(--text-light);
-            background: rgba(0,0,0,0.05);
-            padding: 1px 5px;
-            border-radius: 4px;
-            display: block;
-            margin-top: 4px;
-            font-weight: 400;
+        .case-id-badge {
+            font-size: 12.5px;
+            color: var(--ios-blue);
+            background: rgba(0, 122, 255, 0.12);
+            border: 1px solid rgba(0, 122, 255, 0.28);
+            padding: 3px 8px;
+            border-radius: 7px;
+            display: inline-block;
+            margin-top: 5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
         }
 
         .job-type-badge {
@@ -660,7 +663,7 @@
         <table>
             <thead>
                 <tr>
-                    <th width="120">วันที่ / เลขที่</th>
+                    <th width="145">วันที่ / CASE ID</th>
                     <th width="160">ประเภทงาน</th>
                     <th>รหัสสมาชิก</th>
                     <th>ชื่อลูกค้า / เบอร์</th>
@@ -854,7 +857,7 @@
 
             rowsHtml += `
                 <tr>
-                    <td><strong>${reportId}</strong><br><small style="color:var(--text-light);">${jobType}</small></td>
+                    <td><span class="case-id-badge" style="margin-top:0; margin-bottom:4px;">CASE ID: ${reportId}</span><br><small style="color:var(--text-light);">${jobType}</small></td>
                     <td>${customerName}<br><small style="color:var(--text-light);">${memberId}</small></td>
                     <td>${staff}</td>
                     <td style="color:var(--ios-red); font-weight:700; white-space:nowrap;">${deadline}</td>
@@ -874,7 +877,7 @@
                     <table class="modal-table">
                         <thead>
                             <tr>
-                                <th>ID / ประเภทงาน</th>
+                                <th>CASE ID / ประเภทงาน</th>
                                 <th>ลูกค้า / รหัสสมาชิก</th>
                                 <th>พนักงาน</th>
                                 <th>วันครบกำหนด</th>
@@ -1182,7 +1185,7 @@
             const isComplaintType = currentJobType === "Complaint";
 
             tr.innerHTML = `
-                <td><strong>${fixDate(row[0])}</strong><span class="report-id-label">ID: ${reportId}</span></td>
+                <td><strong>${fixDate(row[0])}</strong><br><span class="case-id-badge">CASE ID: ${reportId}</span></td>
                 <td><span class="job-type-badge${isComplaintType ? ' complaint-badge' : ''}">${currentJobType}</span></td>
                 <td onclick="checkPasswordAndShow('${rowJson}')" style="cursor:pointer; font-weight:600; color:var(--ios-blue);">
                     ${lockIcon}<span style="${blurStyle}">${String(row[1]||'').replace(/^'/, '')}</span>
@@ -1301,7 +1304,7 @@
 
     async function deleteData(reportId) {
         const confirm = await Swal.fire({ 
-            title: 'ย้ายลงถังขยะ?', text: "ใบงาน ID: " + reportId + " จะถูกเก็บไว้ในถังขยะเป็นเวลา 30 วัน", icon: 'warning', 
+            title: 'ย้ายลงถังขยะ?', text: "ใบงาน CASE ID: " + reportId + " จะถูกเก็บไว้ในถังขยะเป็นเวลา 30 วัน", icon: 'warning', 
             showCancelButton: true, confirmButtonColor: '#FF3B30', confirmButtonText: 'ย้ายลงถังขยะ',
             allowOutsideClick: false
         });
@@ -1356,7 +1359,7 @@
 
                     tableRowsHtml += `
                         <tr>
-                            <td><strong>${row.reportId}</strong><br><small style="color: var(--text-light);">${row.jobType}</small></td>
+                            <td><span class="case-id-badge" style="margin-top:0; margin-bottom:4px;">CASE ID: ${row.reportId}</span><br><small style="color: var(--text-light);">${row.jobType}</small></td>
                             <td>${row.name}<br><small style="color: var(--text-light);">${row.memberId}</small></td>
                             <td>${row.staff}</td>
                             <td style="color:var(--ios-red); font-weight: 500; white-space: nowrap;">${fixDate(row.deletedDate)}${countdownHtml}</td>
@@ -1381,7 +1384,7 @@
                         <table class="modal-table">
                             <thead>
                                 <tr>
-                                    <th>ID / ประเภท</th><th>ลูกค้า / สมาชิก</th><th>ผู้รับผิดชอบ</th><th>วันที่ถูกลบ</th><th>จัดการ</th>
+                                    <th>CASE ID / ประเภท</th><th>ลูกค้า / สมาชิก</th><th>ผู้รับผิดชอบ</th><th>วันที่ถูกลบ</th><th>จัดการ</th>
                                 </tr>
                             </thead>
                             <tbody>${tableRowsHtml}</tbody>
@@ -1415,7 +1418,7 @@
     async function deleteTrashItemPermanently(reportId) {
         const confirm = await Swal.fire({ 
             title: 'ลบใบงานถาวร?', 
-            text: "ใบงาน ID: " + reportId + " จะถูกลบออกจากระบบทันทีและไม่สามารถกู้คืนได้อีก!", 
+            text: "ใบงาน CASE ID: " + reportId + " จะถูกลบออกจากระบบทันทีและไม่สามารถกู้คืนได้อีก!", 
             icon: 'warning', 
             showCancelButton: true, 
             confirmButtonColor: '#FF3B30', 
@@ -1467,7 +1470,7 @@
                         <tr>
                             <td style="white-space:nowrap; font-weight: 500;">${row.timestamp}</td>
                             <td><span class="job-type-badge" style="${actionBadgeColor} font-size: 12px; padding: 3px 10px;">${row.actionType}</span></td>
-                            <td><strong>${row.reportId}</strong></td>
+                            <td><span class="case-id-badge" style="margin-top:0;">${row.reportId}</span></td>
                             <td style="text-align:left; max-width:280px; white-space:normal; line-height: 1.4;">${row.details}</td>
                         </tr>
                     `;
@@ -1483,7 +1486,7 @@
                         <table class="modal-table">
                             <thead>
                                 <tr>
-                                    <th width="160">วัน-เวลา</th><th width="150">การกระทำ</th><th width="120">Report ID</th><th>รายละเอียด Log</th>
+                                    <th width="160">วัน-เวลา</th><th width="150">การกระทำ</th><th width="135">CASE ID</th><th>รายละเอียด Log</th>
                                 </tr>
                             </thead>
                             <tbody>${tableRowsHtml}</tbody>
@@ -1537,7 +1540,7 @@
             customClass: { popup: 'swal-modal-custom' }, width: '700px',
             html: `
                 <div class="swal-form-container">
-                    <div class="swal-field-full"><label class="swal-label">Report ID</label><div class="detail-view-item"><span class="val">${item[11] || '-'}</span></div></div>
+                    <div class="swal-field-full"><label class="swal-label">CASE ID</label><div class="detail-view-item" style="background:#eef7ff; border-color:rgba(0,122,255,0.25);"><span class="val" style="font-size:18px; color:var(--ios-blue); letter-spacing:0.5px;">${item[11] || '-'}</span></div></div>
                     <div class="swal-field-full"><label class="swal-label">ประเภทงานและสถานะ</label>
                         <div class="detail-view-item" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                             <span class="job-type-badge${item[8] === 'Complaint' ? ' complaint-badge' : ''}">${item[8] || 'ทั่วไป'}</span>
@@ -1556,8 +1559,20 @@
                     <div class="swal-field-full" style="text-align:center; margin-top:10px;">${filesDetail}</div>
                 </div>
             `,
-            showCancelButton: true, confirmButtonText: 'แก้ไขข้อมูล', confirmButtonColor: '#34C759', cancelButtonText: 'ปิด'
-        }).then((result) => { if (result.isConfirmed) editData(rowJson); });
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-pencil-square"></i> แก้ไขข้อมูล',
+            confirmButtonColor: '#34C759',
+            denyButtonText: '<i class="bi bi-trash3-fill"></i> ลบงาน',
+            denyButtonColor: '#FF3B30',
+            cancelButtonText: 'ปิด'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                editData(rowJson);
+            } else if (result.isDenied) {
+                deleteData(item[11]);
+            }
+        });
     }
 
     window.handleFileSelect = async function(event) {
@@ -1598,7 +1613,7 @@
         jobTypes.forEach(t => { typeOptions += `<option value="${t}">${t}</option>`; });
         const newId = generateReportId();
         Swal.fire({
-            title: 'บันทึก... ID: ' + newId,
+            title: 'บันทึก... CASE ID: ' + newId,
             customClass: { popup: 'swal-modal-custom' }, width: '700px',
             allowOutsideClick: false,
             html: `
@@ -1730,7 +1745,7 @@
         });
         
         Swal.fire({
-            title: 'แก้ไขข้อมูล: ' + (item[11] || ''),
+            title: 'แก้ไขข้อมูล CASE ID: ' + (item[11] || ''),
             customClass: { popup: 'swal-modal-custom' }, width: '700px',
             allowOutsideClick: false,
             html: `
@@ -1772,7 +1787,12 @@
                 </div>
             `,
             didOpen: () => renderSelectedFiles(),
-            showCancelButton: true, confirmButtonText: 'บันทึกการแก้ไข',
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: 'บันทึกการแก้ไข',
+            denyButtonText: '<i class="bi bi-trash3-fill"></i> ลบงาน',
+            denyButtonColor: '#FF3B30',
+            cancelButtonText: 'ยกเลิก',
             preConfirm: () => {
                 const memberIdVal = document.getElementById('swal-memberId').value.trim();
                 const phoneVal = document.getElementById('swal-phone').value.trim();
@@ -1792,6 +1812,10 @@
                 };
             }
         }).then(async (result) => {
+            if (result.isDenied) {
+                deleteData(item[11]);
+                return;
+            }
             if (result.isConfirmed) {
                 Swal.fire({title: 'กำลังอัพเดท...', allowOutsideClick: false, didOpen: () => Swal.showLoading()});
                 try {
