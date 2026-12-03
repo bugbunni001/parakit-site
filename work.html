@@ -30,7 +30,6 @@
             --shadow-soft: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
         }
 
-
         * { box-sizing: border-box; font-family: 'Prompt', sans-serif !important; }
 
         body { 
@@ -902,7 +901,7 @@
 </div>
 
 <script>
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx8iFB1ot_zm1DNRmcm9qw_Gw8L51PQwMOtx4ndPh6K2Sj09lNgduMmntWe37tEjFgY/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyhat4EJgGgV9bkaLevbC-SWMhIH_dO61mrNgAyPWhWfo7U12KUyj1wPUSjLGJg0qG0/exec';
     const ADMIN_OTP_EMAIL = 'book016boat@gmail.com';
 
     const jobTypes = [
@@ -940,7 +939,7 @@
         if (!dateVal || dateVal === "-" || dateVal === "") return null;
         if (dateVal instanceof Date) return isNaN(dateVal) ? null : dateVal;
         if (typeof dateVal === 'string') {
-            const parts = dateVal.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            const parts = dateVal.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
             if (parts) {
                 const day = parseInt(parts[1], 10);
                 const month = parseInt(parts[2], 10) - 1; 
@@ -1470,7 +1469,7 @@
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        if (!Array.isArray(data)) throw new Error("Invalid data format");
+        if (!Array.isArray(data)) throw new Error(data.message || "Invalid data format");
         return data;
     }
 
@@ -1785,21 +1784,26 @@
     }
 
     async function openTrashModal() {
-        Swal.fire({ title: 'กำลังโหลดข้อมูลในถังขยะ...', customClass: { popup: 'swal-modal-custom' }, didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'กำลังโหลดข้อมูลในถังขยะ...', customClass: { popup: 'swal-modal-custom' }, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         try {
             const res = await fetch(SCRIPT_URL, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({action: "readTrash"}) 
             });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const trashData = await res.json();
+            
+            if (!Array.isArray(trashData)) {
+                throw new Error(trashData.message || 'รูปแบบข้อมูลถังขยะไม่ถูกต้อง');
+            }
             
             let tableRowsHtml = '';
             if (trashData.length === 0) {
                 tableRowsHtml = `<tr><td colspan="5" style="text-align:center; color:#888; padding: 25px 0;">ไม่มีใบงานค้างในถังขยะครับ</td></tr>`;
             } else {
                 trashData.forEach(row => {
-                    const deleteDate = parseCustomDate(row.deletedDate) || new Date(row.deletedDate);
+                    const deleteDate = parseCustomDate(row.deletedDate);
                     let countdownHtml = '';
                     if (deleteDate && !isNaN(deleteDate.getTime())) {
                         const today = new Date();
@@ -1816,9 +1820,9 @@
 
                     tableRowsHtml += `
                         <tr>
-                            <td><span class="case-id-badge" style="margin-top:0; margin-bottom:4px;">CASE ID: ${row.reportId}</span><br><small style="color: var(--text-light);">${row.jobType}</small></td>
-                            <td>${row.name}<br><small style="color: var(--text-light);">${row.memberId}</small></td>
-                            <td>${row.staff}</td>
+                            <td><span class="case-id-badge" style="margin-top:0; margin-bottom:4px;">CASE ID: ${row.reportId || '-'}</span><br><small style="color: var(--text-light);">${row.jobType || 'ทั่วไป'}</small></td>
+                            <td>${row.name || '-'}<br><small style="color: var(--text-light);">${row.memberId || '-'}</small></td>
+                            <td>${row.staff || '-'}</td>
                             <td style="color:var(--ios-red); font-weight: 500; white-space: nowrap;">${fixDate(row.deletedDate)}${countdownHtml}</td>
                             <td style="white-space: nowrap;">
                                 <button class="btn-edit" style="width:32px; height:32px; font-size:14px;" onclick="restoreTrashItem('${row.reportId}')" title="กู้คืนข้อมูล"><i class="bi bi-arrow-counterclockwise"></i></button>
@@ -1850,7 +1854,8 @@
                 showConfirmButton: false, showCancelButton: true, cancelButtonText: 'ปิดหน้าต่าง'
             });
         } catch (e) {
-            Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถโหลดถังขยะได้ครับ', icon: 'error', customClass: { popup: 'swal-modal-custom' } });
+            console.error("Trash load error:", e);
+            Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถโหลดถังขยะได้: ' + e.message, icon: 'error', customClass: { popup: 'swal-modal-custom' } });
         }
     }
 
@@ -1868,7 +1873,7 @@
                     loadData(true);
                 });
             } else { throw new Error(serverResponse.message || 'Server Error'); }
-        } catch (e) { Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถกู้คืนงานได้ครับ', icon: 'error', customClass: { popup: 'swal-modal-custom' } }); }
+        } catch (e) { Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถกู้คืนงานได้: ' + e.message, icon: 'error', customClass: { popup: 'swal-modal-custom' } }); }
     }
 
     async function deleteTrashItemPermanently(reportId) {
@@ -1899,37 +1904,43 @@
                     });
                 } else { throw new Error(serverResponse.message || 'Server Error'); }
             } catch (e) {
-                Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถลบข้อมูลถาวรได้ครับ', icon: 'error', customClass: { popup: 'swal-modal-custom' } });
+                Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถลบข้อมูลถาวรได้: ' + e.message, icon: 'error', customClass: { popup: 'swal-modal-custom' } });
             }
         }
     }
 
     async function openLogsModal() {
-        Swal.fire({ title: 'กำลังโหลด Log การทำรายการ...', customClass: { popup: 'swal-modal-custom' }, didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'กำลังโหลด Log การทำรายการ...', customClass: { popup: 'swal-modal-custom' }, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         try {
             const res = await fetch(SCRIPT_URL, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({action: "readLogs"}) 
             });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const logsData = await res.json();
+            
+            if (!Array.isArray(logsData)) {
+                throw new Error(logsData.message || 'รูปแบบข้อมูล Log ไม่ถูกต้อง');
+            }
             
             let tableRowsHtml = '';
             if (logsData.length === 0) {
                 tableRowsHtml = `<tr><td colspan="4" style="text-align:center; color:#888; padding: 25px 0;">ไม่มี Log การทำรายการบันทึกไว้</td></tr>`;
             } else {
                 logsData.forEach(row => {
+                    const actionTypeStr = String(row.actionType || '');
                     let actionBadgeColor = 'background:#eef7ff; color:var(--ios-blue);';
-                    if(row.actionType.includes("ลบ") || row.actionType.includes("ยกเลิก")) actionBadgeColor = 'background:#fff0f0; color:var(--ios-red);';
-                    if(row.actionType.includes("แก้ไข")) actionBadgeColor = 'background:#eef7ed; color:var(--ios-green);';
-                    if(row.actionType.includes("หักเงิน") && !row.actionType.includes("ยกเลิก")) actionBadgeColor = 'background:#fff8ed; color:var(--ios-orange);';
+                    if(actionTypeStr.includes("ลบ") || actionTypeStr.includes("ยกเลิก")) actionBadgeColor = 'background:#fff0f0; color:var(--ios-red);';
+                    if(actionTypeStr.includes("แก้ไข")) actionBadgeColor = 'background:#eef7ed; color:var(--ios-green);';
+                    if(actionTypeStr.includes("หักเงิน") && !actionTypeStr.includes("ยกเลิก")) actionBadgeColor = 'background:#fff8ed; color:var(--ios-orange);';
                     
                     tableRowsHtml += `
                         <tr>
-                            <td style="white-space:nowrap; font-weight: 500;">${row.timestamp}</td>
-                            <td><span class="job-type-badge" style="${actionBadgeColor} font-size: 12px; padding: 3px 10px;">${row.actionType}</span></td>
-                            <td><span class="case-id-badge" style="margin-top:0;">${row.reportId}</span></td>
-                            <td style="text-align:left; max-width:280px; white-space:normal; line-height: 1.4;">${row.details}</td>
+                            <td style="white-space:nowrap; font-weight: 500;">${row.timestamp || '-'}</td>
+                            <td><span class="job-type-badge" style="${actionBadgeColor} font-size: 12px; padding: 3px 10px;">${actionTypeStr || '-'}</span></td>
+                            <td><span class="case-id-badge" style="margin-top:0;">${row.reportId || '-'}</span></td>
+                            <td style="text-align:left; max-width:280px; white-space:normal; line-height: 1.4;">${row.details || '-'}</td>
                         </tr>
                     `;
                 });
@@ -1953,7 +1964,8 @@
                 showConfirmButton: false, showCancelButton: true, cancelButtonText: 'ปิดหน้าต่าง'
             });
         } catch (e) {
-            Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถดึง Log ได้ครับ', icon: 'error', customClass: { popup: 'swal-modal-custom' } });
+            console.error("Logs load error:", e);
+            Swal.fire({ title: 'ผิดพลาด', text: 'ไม่สามารถดึง Log ได้: ' + e.message, icon: 'error', customClass: { popup: 'swal-modal-custom' } });
         }
     }
 
