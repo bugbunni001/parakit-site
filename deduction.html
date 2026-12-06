@@ -1110,7 +1110,7 @@
 </div>
 <footer>&copy; 2026 Parakit-site System. All rights reserved.</footer>
 <script>
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzTJjh_X8tKfe0Yu5wTyiYlEIFvgWVDP0BFKD1ba9XRnSNJlvC0KihxtUXSKvIXUpiumA/exec";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1WEyG_rolAJ97RUG4zPXvqcBXTzP1DThThwJ7XRqcYy64JmA3AY6Wz3LXAysDh4CVcA/exec";
     const ADMIN_STORAGE_KEY = "parakit_deduction_admins_v1";
     const DEFAULT_ADMINS = [
         { name: "ศุภกฤต", email: "book016boat@gmail.com" },
@@ -1293,12 +1293,11 @@
 
     async function fetchAdminsFromSheet() {
         try {
-            const res = await fetch(`${APPS_SCRIPT_URL}?action=getAdmins&_t=${Date.now()}`);
+            const res = await fetch(`${APPS_SCRIPT_URL}?action=getAdmins&_t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) return;
             const data = await res.json();
             if (Array.isArray(data) && data.length > 0) {
                 saveLocalAdmins(data);
-            } else if (Array.isArray(data) && data.length === 0 && !localStorage.getItem(ADMIN_STORAGE_KEY)) {
-                saveLocalAdmins(DEFAULT_ADMINS);
             }
         } catch (e) {
             renderAdminSelectOptions();
@@ -1399,7 +1398,6 @@
             .replace(/'/g, "&#39;");
     }
 
-    // สร้างการ์ดสรุปพนักงาน 6 คน
     function renderSummaryCards(data) {
         const grid = document.getElementById("summaryGrid");
         const sums = {};
@@ -1414,8 +1412,8 @@
             const amt = parseFloat(r[4] || 0);
             if (!isNaN(amt)) grandTotal += amt;
             if (sums.hasOwnProperty(empName)) {
-                sums[emp.name] += amt;
-                counts[emp.name]++;
+                sums[empName] += amt;
+                counts[empName]++;
             }
         });
         document.getElementById("grandTotal").innerText = `${grandTotal.toLocaleString()} ฿`;
@@ -1463,17 +1461,31 @@
     async function fetchData(showLoad = false) {
         if (showLoad) setProcessing(true, "กำลังโหลดข้อมูล...");
         try {
-            const res = await fetch(`${APPS_SCRIPT_URL}?action=read&_t=${Date.now()}`);
-            const data = await res.json();
-            allData = Array.isArray(data) ? data : [];
+            const res = await fetch(`${APPS_SCRIPT_URL}?action=read&_t=${Date.now()}`, { cache: 'no-store' });
+            const rawText = await res.text();
+            let parsed;
+            try {
+                parsed = JSON.parse(rawText);
+            } catch (parseErr) {
+                throw new Error("การตอบกลับจาก Apps Script ไม่ใช่ JSON (ตรวจสอบสิทธิ์ Web App เป็น Anyone และ New Deployment)");
+            }
+            if (parsed && !Array.isArray(parsed) && parsed.result === "error") {
+                throw new Error(parsed.message || "เกิดข้อผิดพลาดจาก Google Sheets");
+            }
+            allData = Array.isArray(parsed) ? parsed : [];
             renderSummaryCards(allData);
             applyFilters();
         } catch (e) {
+            const detail = escapeHtml(e && e.message ? e.message : "ไม่สามารถเชื่อมต่อข้อมูลได้");
             document.getElementById("tableBody").innerHTML = `
                 <tr>
                     <td colspan="7" style="text-align:center; padding:40px; color:var(--ios-red);">
                         <i class="bi bi-wifi-off" style="font-size:24px; display:block; margin-bottom:8px;"></i>
-                        ไม่สามารถเชื่อมต่อข้อมูลได้ กรุณาลองใหม่อีกครั้ง
+                        <div style="font-weight:600; margin-bottom:4px;">โหลดข้อมูลไม่สำเร็จ</div>
+                        <div style="font-size:12.5px; color:var(--text-light); margin-bottom:12px;">${detail}</div>
+                        <button type="button" class="btn-add" style="padding:8px 16px; font-size:13px;" onclick="fetchData(true)">
+                            <i class="bi bi-arrow-clockwise"></i> ลองโหลดใหม่อีกครั้ง
+                        </button>
                     </td>
                 </tr>`;
         } finally {
@@ -1742,7 +1754,7 @@
         const mode = (currentAuthAction === 'delete' || currentAuthAction === 'bulkDelete') ? 'delete' : 'insert';
         try {
             const queryUrl = `${APPS_SCRIPT_URL}?action=sendOTP&email=${encodeURIComponent(email)}&otp=${encodeURIComponent(generatedOTP)}&mode=${encodeURIComponent(mode)}&_t=${Date.now()}`;
-            const res = await fetch(queryUrl);
+            const res = await fetch(queryUrl, { cache: 'no-store' });
             const result = await res.json();
             if (result && result.result === "otp_sent") {
                 document.getElementById("otpSentSubtext").innerText = `รหัส 6 หลักถูกส่งไปที่ ${email} แล้ว (หากไม่พบในกล่องจดหมายหลัก ให้ตรวจใน Spam / Promotions)`;
@@ -1898,8 +1910,8 @@
     document.addEventListener('DOMContentLoaded', () => {
         loadButtonPosition();
         renderAdminSelectOptions();
-        fetchAdminsFromSheet();
         fetchData();
+        fetchAdminsFromSheet();
     });
 </script>
 </body>
