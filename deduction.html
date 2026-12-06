@@ -803,7 +803,7 @@
             box-shadow: none;
         }
         .btn-secondary:hover { background: #e5e5ea; }
-        /* OTP Popup */
+        /* OTP & Admin Gate Popup */
         .popup {
             position: fixed;
             inset: 0;
@@ -929,7 +929,7 @@
             <button class="btn-add" onclick="openForm()">
                 <i class="bi bi-plus-circle-fill"></i> เพิ่มรายการหักเงิน
             </button>
-            <button type="button" class="btn-admin-manage" onclick="openAdminModal()">
+            <button type="button" class="btn-admin-manage" onclick="openAdminGatePopup()">
                 <i class="bi bi-person-gear"></i> จัดการ Admin
             </button>
             <button id="bulkDeleteBtn" class="btn-bulk-delete" onclick="openAuthPopup('bulkDelete')">
@@ -988,6 +988,17 @@
             </table>
         </div>
         <div class="pagination" id="paginationContainer"></div>
+    </div>
+</div>
+<!-- Popup ยืนยันรหัสผ่านก่อนเข้าหน้าจัดการแอดมิน (0285134679) -->
+<div class="popup" id="adminGatePopup">
+    <div class="otp-card">
+        <button type="button" class="modal-close otp-close-btn" onclick="closeAdminGatePopup()" title="ปิดหน้าต่าง"><i class="bi bi-x"></i></button>
+        <div class="otp-icon-wrap" style="background: #f4eeff; color: var(--ios-purple);"><i class="bi bi-shield-lock-fill"></i></div>
+        <h3 style="margin:0 0 6px; font-size: 19px; font-weight: 700;">ยืนยันรหัสจัดการ Admin</h3>
+        <p style="color:var(--text-light); font-size:13.5px; margin:0 0 18px;">กรอกรหัสผ่านก่อนจึงจะสามารถเข้าสู่หน้าจัดการแอดมินได้</p>
+        <input type="password" id="adminGatePassInput" class="form-control" maxlength="10" inputmode="numeric" placeholder="••••••••••" style="text-align:center; font-size:22px; font-weight:700; letter-spacing:6px; margin-bottom:18px;">
+        <button type="button" class="btn-submit" style="margin:0; background: linear-gradient(135deg, #8e5aff, #6936f5);" onclick="verifyAdminGatePass()">ยืนยันรหัสผ่าน</button>
     </div>
 </div>
 <!-- Modal จัดการ Admin (เพิ่มชื่อ Admin + Email Admin และลบ Admin) -->
@@ -1111,6 +1122,7 @@
 <footer>&copy; 2026 Parakit-site System. All rights reserved.</footer>
 <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1WEyG_rolAJ97RUG4zPXvqcBXTzP1DThThwJ7XRqcYy64JmA3AY6Wz3LXAysDh4CVcA/exec";
+    const ADMIN_MANAGE_PASSCODE = "0285134679";
     const ADMIN_STORAGE_KEY = "parakit_deduction_admins_v1";
     const DEFAULT_ADMINS = [
         { name: "ศุภกฤต", email: "book016boat@gmail.com" },
@@ -1118,7 +1130,7 @@
         { name: "ศุภกฤต2", email: "bugbunni001@gmail.com" }
     ];
     let adminsList = loadLocalAdmins();
-
+    let isAdminManageUnlocked = false;
     const EMPLOYEES = [
         { name: "ศุภกฤต", color: "linear-gradient(135deg, #007aff, #5856d6)" },
         { name: "ปิยะพร", color: "linear-gradient(135deg, #ff2d55, #ff6b8b)" },
@@ -1136,7 +1148,6 @@
     let generatedOTP = null;
     let currentPage = 1;
     const rowsPerPage = 10;
-
     // --- START FLOATING SIDEBAR LOGIC (คงเดิม 100%) ---
     const dragBtn = document.getElementById('floatingMenuBtn');
     const sideFloat = document.getElementById('sidebarFloat');
@@ -1219,7 +1230,34 @@
         if (id) localStorage.setItem('menu-' + id, isOpen);
     }
     // --- END FLOATING SIDEBAR LOGIC ---
-
+    // ===== ADMIN GATE PASSCODE (0285134679) =====
+    function openAdminGatePopup() {
+        isAdminManageUnlocked = false;
+        const input = document.getElementById("adminGatePassInput");
+        input.value = "";
+        document.getElementById("adminGatePopup").style.display = "flex";
+        setTimeout(() => input.focus(), 100);
+    }
+    function closeAdminGatePopup() {
+        document.getElementById("adminGatePopup").style.display = "none";
+    }
+    function verifyAdminGatePass() {
+        const val = document.getElementById("adminGatePassInput").value.trim();
+        if (val === ADMIN_MANAGE_PASSCODE) {
+            isAdminManageUnlocked = true;
+            closeAdminGatePopup();
+            openAdminModal();
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'รหัสผ่านไม่ถูกต้อง',
+                text: 'กรุณากรอกรหัสผ่านการจัดการแอดมินให้ถูกต้อง',
+                confirmButtonColor: '#ff3b30'
+            });
+            document.getElementById("adminGatePassInput").value = "";
+            setTimeout(() => document.getElementById("adminGatePassInput").focus(), 100);
+        }
+    }
     // ===== ADMIN MANAGEMENT =====
     function normalizeAdmins(list) {
         if (!Array.isArray(list)) return [...DEFAULT_ADMINS];
@@ -1233,7 +1271,6 @@
         });
         return Array.from(map.values());
     }
-
     function loadLocalAdmins() {
         try {
             const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
@@ -1244,7 +1281,6 @@
             return [...DEFAULT_ADMINS];
         }
     }
-
     function saveLocalAdmins(list) {
         adminsList = normalizeAdmins(list);
         try {
@@ -1253,7 +1289,6 @@
         renderAdminSelectOptions();
         renderAdminListModal();
     }
-
     function renderAdminSelectOptions() {
         const select = document.getElementById("adminEmailSelect");
         if (!select) return;
@@ -1268,7 +1303,6 @@
             select.value = prevVal;
         }
     }
-
     function renderAdminListModal() {
         const container = document.getElementById("adminListContainer");
         const countEl = document.getElementById("adminCountLabel");
@@ -1290,7 +1324,6 @@
             </div>
         `).join('');
     }
-
     async function fetchAdminsFromSheet() {
         try {
             const res = await fetch(`${APPS_SCRIPT_URL}?action=getAdmins&_t=${Date.now()}`, { cache: 'no-store' });
@@ -1303,23 +1336,28 @@
             renderAdminSelectOptions();
         }
     }
-
     function openAdminModal() {
+        if (!isAdminManageUnlocked) {
+            openAdminGatePopup();
+            return;
+        }
         renderAdminListModal();
         document.getElementById("adminModal").classList.add("show");
         setTimeout(() => document.getElementById("newAdminName").focus(), 100);
     }
-
     function closeAdminModal() {
+        isAdminManageUnlocked = false;
         document.getElementById("adminModal").classList.remove("show");
     }
-
     async function addAdminEntry() {
+        if (!isAdminManageUnlocked) {
+            openAdminGatePopup();
+            return;
+        }
         const nameInput = document.getElementById("newAdminName");
         const emailInput = document.getElementById("newAdminEmail");
         const name = nameInput.value.trim();
         const email = emailInput.value.trim().toLowerCase();
-
         if (!name) {
             Swal.fire({ icon: 'warning', title: 'กรุณากรอกชื่อ Admin', confirmButtonColor: '#007aff' });
             return;
@@ -1332,12 +1370,10 @@
             Swal.fire({ icon: 'info', title: 'มีอีเมลนี้ในระบบแล้ว', text: `${email} ถูกเพิ่มไว้แล้ว`, confirmButtonColor: '#007aff' });
             return;
         }
-
         const updated = [...adminsList, { name, email }];
         saveLocalAdmins(updated);
         nameInput.value = "";
         emailInput.value = "";
-
         setProcessing(true, "กำลังบันทึกข้อมูล Admin...");
         try {
             await fetch(APPS_SCRIPT_URL, {
@@ -1352,15 +1388,17 @@
             Swal.fire({ icon: 'success', title: 'เพิ่ม Admin ในเครื่องแล้ว', text: 'หากยังไม่ซิงก์กับชีต กรุณาตรวจสอบการเชื่อมต่อ', timer: 1600, showConfirmButton: false });
         }
     }
-
     async function deleteAdminEntry(idx) {
+        if (!isAdminManageUnlocked) {
+            openAdminGatePopup();
+            return;
+        }
         const target = adminsList[idx];
         if (!target) return;
         if (adminsList.length <= 1) {
             Swal.fire({ icon: 'warning', title: 'ต้องมี Admin อย่างน้อย 1 คน', text: 'ไม่สามารถลบ Admin คนสุดท้ายออกได้', confirmButtonColor: '#007aff' });
             return;
         }
-
         const confirmRes = await Swal.fire({
             icon: 'question',
             title: `ลบ Admin "${target.name}"?`,
@@ -1371,10 +1409,8 @@
             confirmButtonColor: '#ff3b30'
         });
         if (!confirmRes.isConfirmed) return;
-
         const updated = adminsList.filter((_, i) => i !== idx);
         saveLocalAdmins(updated);
-
         setProcessing(true, "กำลังลบข้อมูล Admin...");
         try {
             await fetch(APPS_SCRIPT_URL, {
@@ -1388,7 +1424,6 @@
             setProcessing(false);
         }
     }
-
     function escapeHtml(str) {
         return String(str || "")
             .replace(/&/g, "&amp;")
@@ -1397,7 +1432,6 @@
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#39;");
     }
-
     function renderSummaryCards(data) {
         const grid = document.getElementById("summaryGrid");
         const sums = {};
@@ -1618,7 +1652,6 @@
         btn.style.display = selectedRows.length > 0 ? "inline-flex" : "none";
         document.getElementById("selectedCount").innerText = selectedRows.length;
     }
-
     function buildEmployeeOptionsHtml() {
         return `<option value="" disabled selected>-- เลือกรายชื่อพนักงาน --</option>` +
             EMPLOYEES.map(emp => `<option value="${emp.name}">${emp.name}</option>`).join('');
@@ -1725,7 +1758,6 @@
         }
         openAuthPopup('submit');
     }
-
     function openAuthPopup(action, index = null) {
         currentAuthAction = action;
         currentAuthIndex = index;
@@ -1876,9 +1908,15 @@
         if (e.key !== 'Enter') return;
         if (document.querySelector('.swal2-container')) return;
         if (document.getElementById('loading').style.display === 'flex') return;
+        const adminGatePopup = document.getElementById('adminGatePopup');
         const adminModal = document.getElementById('adminModal');
         const authPopup = document.getElementById('authPopup');
         const formModal = document.getElementById('formModal');
+        if (adminGatePopup && adminGatePopup.style.display === 'flex') {
+            e.preventDefault();
+            verifyAdminGatePass();
+            return;
+        }
         if (adminModal && adminModal.classList.contains('show')) {
             if (document.activeElement && (document.activeElement.id === 'newAdminName' || document.activeElement.id === 'newAdminEmail')) {
                 e.preventDefault();
