@@ -1049,7 +1049,7 @@
             <select id="adminEmailSelect" class="form-control" style="margin-bottom: 18px;">
                 <option value="" disabled selected>-- เลือกผู้รับรหัส OTP --</option>
                 <option value="book016boat@gmail.com">ศุภกฤต (Admin)</option>
-                <option value="bugbunni001@gmail.com">ปิยะพร (Admin)</option>
+                <option value="malikastory2542@gmail.com">ปิยะพร (Admin - malikastory)</option>
             </select>
             <button type="button" id="btnSendOTP" class="btn-submit" style="margin:0;" onclick="sendOTPRequest()">ส่งรหัส OTP</button>
         </div>
@@ -1076,7 +1076,11 @@
 <footer>&copy; 2026 Parakit-site System. All rights reserved.</footer>
 
 <script>
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynwXUAu7DBzLoZVxykNeSMVyOJldN8Z5I1yMOa-rrSV0UBag7Y9flVAVxp_NWHaOw2/exec";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyMnypSYgBOUcRxg1hgFLpjJGAtzjSo2y1DOLAW_XJoVBGrX7_BYQ5liZ9ZYgSZ6k1V/exec";
+    const ALLOWED_OTP_EMAILS = [
+        "book016boat@gmail.com",
+        "malikastory2542@gmail.com"
+    ];
 
     // รายชื่อพนักงานทั้ง 6 คน พร้อมสีอวตารประจำตัว
     const EMPLOYEES = [
@@ -1567,12 +1571,12 @@
     }
 
     async function sendOTPRequest() {
-        const email = document.getElementById("adminEmailSelect").value;
-        if (!email) {
-            Swal.fire({ icon: 'warning', title: 'กรุณาเลือก Admin', text: 'เลือกอีเมล Admin ที่ต้องการรับรหัส OTP', confirmButtonColor: '#007aff' });
+        const email = String(document.getElementById("adminEmailSelect").value || "").trim().toLowerCase();
+        if (!email || !ALLOWED_OTP_EMAILS.includes(email)) {
+            Swal.fire({ icon: 'warning', title: 'กรุณาเลือก Admin', text: 'เลือกอีเมล Admin ที่ได้รับอนุญาตเพื่อรับรหัส OTP', confirmButtonColor: '#007aff' });
             return;
         }
-        setProcessing(true, "กำลังส่งรหัส OTP เข้าอีเมล...");
+        setProcessing(true, `กำลังส่งรหัส OTP ไปที่ ${email}...`);
         generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
         const mode = (currentAuthAction === 'delete' || currentAuthAction === 'bulkDelete') ? 'delete' : 'insert';
         try {
