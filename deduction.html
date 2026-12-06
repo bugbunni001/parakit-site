@@ -1057,7 +1057,7 @@
         <div id="otpInputForm" style="display:none;">
             <div class="otp-icon-wrap" style="background: #eefbf3; color: var(--ios-green);"><i class="bi bi-key-fill"></i></div>
             <h3 style="margin:0 0 6px; font-size: 19px; font-weight: 700;">กรอกรหัส OTP</h3>
-            <p style="color:var(--text-light); font-size:13.5px; margin:0 0 18px;">รหัส 6 หลักถูกส่งไปที่อีเมลเรียบร้อยแล้ว</p>
+            <p id="otpSentSubtext" style="color:var(--text-light); font-size:13.5px; margin:0 0 18px;">รหัส 6 หลักถูกส่งไปที่อีเมลเรียบร้อยแล้ว</p>
             <input type="text" id="otpInput" class="form-control" maxlength="6" inputmode="numeric" placeholder="••••••" style="text-align:center; font-size:24px; font-weight:700; letter-spacing:10px; margin-bottom:18px;">
             <div style="display: flex; gap: 10px;">
                 <button type="button" class="btn-submit btn-secondary" style="margin:0;" onclick="resetAuthPopup()">ย้อนกลับ</button>
@@ -1076,11 +1076,7 @@
 <footer>&copy; 2026 Parakit-site System. All rights reserved.</footer>
 
 <script>
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbybNgIN-oYId2genUEz2RIApHEsvBnXtzRk5517HJ9EYCE_keaRUb3VLghLvtu5POZ5/exec";
-    const ALLOWED_OTP_EMAILS = [
-        "book016boat@gmail.com",
-        "malikastory2542@gmail.com"
-    ];
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxb2aWXd9o26N2gVeUQdJmw8t9qIrXWxSOb36cmeeYX0qNcZEKUyd7O28PpSep3pV0KeA/exec";
 
     // รายชื่อพนักงานทั้ง 6 คน พร้อมสีอวตารประจำตัว
     const EMPLOYEES = [
@@ -1571,25 +1567,30 @@
     }
 
     async function sendOTPRequest() {
-        const email = String(document.getElementById("adminEmailSelect").value || "").trim().toLowerCase();
-        if (!email || !ALLOWED_OTP_EMAILS.includes(email)) {
-            Swal.fire({ icon: 'warning', title: 'กรุณาเลือก Admin', text: 'เลือกอีเมล Admin ที่ได้รับอนุญาตเพื่อรับรหัส OTP', confirmButtonColor: '#007aff' });
+        const email = String(document.getElementById("adminEmailSelect").value || "").trim();
+        if (!email || !email.includes("@")) {
+            Swal.fire({ icon: 'warning', title: 'กรุณาเลือก Admin', text: 'เลือกอีเมล Admin ที่ต้องการรับรหัส OTP', confirmButtonColor: '#007aff' });
             return;
         }
         setProcessing(true, `กำลังส่งรหัส OTP ไปที่ ${email}...`);
         generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
         const mode = (currentAuthAction === 'delete' || currentAuthAction === 'bulkDelete') ? 'delete' : 'insert';
         try {
-            await fetch(APPS_SCRIPT_URL, {
-                method: 'POST',
-                mode: 'no-cors',
-                body: JSON.stringify({ action: "sendOTP", email, otp: generatedOTP, mode })
-            });
-            document.getElementById("otpSelectAdmin").style.display = "none";
-            document.getElementById("otpInputForm").style.display = "block";
-            setTimeout(() => document.getElementById("otpInput").focus(), 100);
+            const queryUrl = `${APPS_SCRIPT_URL}?action=sendOTP&email=${encodeURIComponent(email)}&otp=${encodeURIComponent(generatedOTP)}&mode=${encodeURIComponent(mode)}&_t=${Date.now()}`;
+            const res = await fetch(queryUrl);
+            const result = await res.json();
+
+            if (result && result.result === "otp_sent") {
+                document.getElementById("otpSentSubtext").innerText = `รหัส 6 หลักถูกส่งไปที่ ${email} เรียบร้อยแล้ว`;
+                document.getElementById("otpSelectAdmin").style.display = "none";
+                document.getElementById("otpInputForm").style.display = "block";
+                setTimeout(() => document.getElementById("otpInput").focus(), 100);
+            } else {
+                const errMsg = (result && result.message) ? result.message : "ระบบไม่สามารถส่งอีเมลไปยังปลายทางนี้ได้";
+                Swal.fire({ icon: 'error', title: 'ส่ง OTP ไม่สำเร็จ', text: errMsg, confirmButtonColor: '#ff3b30' });
+            }
         } catch (e) {
-            Swal.fire({ icon: 'error', title: 'ส่ง OTP ไม่สำเร็จ', text: 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต', confirmButtonColor: '#ff3b30' });
+            Swal.fire({ icon: 'error', title: 'ส่ง OTP ไม่สำเร็จ', text: 'กรุณาตรวจสอบการเชื่อมต่อหรือสิทธิ์การส่งเมลของ Apps Script', confirmButtonColor: '#ff3b30' });
         } finally {
             setProcessing(false);
         }
